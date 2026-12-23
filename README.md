@@ -101,7 +101,8 @@ All data commands accept `--db <path>` and `--vault <path>` (or set `MEMEX_DB` /
 
 ```bash
 uv sync                       # install dependencies
-uv run ruff check src tests   # run the linter
+uv run --no-project python guards/ruff_ratchet.py                # lint gate: anti-slop ratchet (must be at the ceiling)
+uv run --no-project --with ruff==0.17.0 ruff check --no-cache --select E4,E7,E9,F src tests  # ruff default rules
 uv run memex init --db /tmp/memex.db --vault /tmp/vault  # quick smoke test
 uv run pytest tests/ --cov                                    # run the unit suite
 uv run python tests/smoke_test.py                             # aggressive end-to-end smoke tests (real subprocess, ~160 checks)

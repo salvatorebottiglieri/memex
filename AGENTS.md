@@ -28,6 +28,6 @@ Versioning is semver (`MAJOR.MINOR.PATCH`): `MAJOR` for breaking CLI changes, `M
 To release:
 
 1. Move the `CHANGELOG.md` entries from `[Unreleased]` into a new `[X.Y.Z] — <date>` section; bump `version` in `pyproject.toml`.
-2. Open a PR and merge after CI passes (`uv run pytest tests/`, `uv run ruff check src tests`).
+2. Open a PR and merge after CI passes (`uv run pytest tests/`, `uv run --no-project python guards/ruff_ratchet.py`, `uv run --no-project --with ruff==0.17.0 ruff check --no-cache --select E4,E7,E9,F src tests`).
 3. Tag the merged commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 4. Done — nothing else to sync; the CLI reads the version from package metadata.
