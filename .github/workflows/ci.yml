@@ -16,8 +16,11 @@ jobs:
       - name: Install dependencies
         run: uv sync
 
-      - name: Lint (ruff)
-        run: uv run ruff check src tests
+      - name: Lint (anti-slop ratchet)
+        run: uv run --no-project python guards/ruff_ratchet.py
+
+      - name: Lint (ruff default rules)
+        run: uv run --no-project --with ruff==0.17.0 ruff check --no-cache --select E4,E7,E9,F src tests
 
       - name: Typecheck (mypy)
         run: uv run mypy
