@@ -36,6 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The gate has ONE implementation (issue #173): `validators.validate.apply_gate`
+  runs the whole sequence — D1–D6 → V1–V2 → the merged verdict → the state
+  columns (`trust_state`/`check_failures`, then `evidence`) — and `derive`,
+  `synthesize` and `revalidate` all call it. `derive` and `revalidate` used
+  to carry two copies of that sequence, which could drift silently (a
+  criterion applied to one path only, a different order of the writes):
+  nothing in the suite complained until a real case behaved differently. No
+  behaviour change — same inputs, same order, same verdict.
+
 - D7 tolerates a proportional share of ungrounded *prose* claims (issue
   #169): up to `max(1, 10%)` of the claims D7 examined — `TOLERATED_SHARE` —
   ride `check_failures` with the non-fatal `quality` tag instead of drafting

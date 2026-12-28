@@ -254,7 +254,7 @@ Rule D0 — Auto-verified gate
   Trust state is set by the CLI caller (checks.py only reports failures).
 ```
 
-Implementation: `checks.run_checks()` delegates to `CHECK_RULES`; `validators.validate.run_validations()` runs the validation DAG (V1 → D7 → V2) from `VALIDATION_RULES` with the judge agent (`MEMEX_JUDGE`, default = the derive agent). services/derive.py and services/synthesize.py merge both failure lists (`merge_gate_failures`) and call `update_trust_state()`.
+Implementation: `checks.run_checks()` delegates to `CHECK_RULES`; `validators.validate.run_validations()` runs the validation DAG (V1 → D7 → V2) from `VALIDATION_RULES` with the judge agent (`MEMEX_JUDGE`, default = the derive agent). `validators.validate.apply_gate()` is the ONE gate sequence — run_checks → run_validations → merge_gate_failures → update_trust_state → update_evidence — shared by services/derive.py, services/synthesize.py and services/revalidate.py (issue #173): the services decide WHEN to run the gate, never HOW.
 
 ---
 

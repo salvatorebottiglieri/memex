@@ -15,11 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from memex.agent import Agent
-from memex.checks import run_checks
 from memex.store import Store
 from memex.validators.validate import (
-    merge_gate_failures,
-    run_validations,
+    apply_gate,
     validation_environment,
 )
 
@@ -70,21 +68,16 @@ class RevalidatorService:
                 id=node_id, status="error", detail="content_not_found"
             )
 
-        check_result = run_checks(self._store._con, node_id, content_path)
-        validation_result = None
-        if self._validations_enabled:
-            validation_result = run_validations(
-                self._judge, self._store._con, node_id, content_path
-            )
-
-        failures, trust_state = merge_gate_failures(
-            check_result, validation_result
+        # The gate — the SAME implementation the derive path runs
+        # (``validators.validate.apply_gate``, issue #173): same inputs,
+        # same order, same verdict. Only the prose is left alone here.
+        failures, trust_state = apply_gate(
+            self._store,
+            node_id,
+            content_path,
+            validations_enabled=self._validations_enabled,
+            judge=self._judge,
         )
-        self._store.update_trust_state(
-            node_id=node_id, trust_state=trust_state, check_failures=failures
-        )
-        if validation_result is not None:
-            self._store.update_evidence(node_id, validation_result.evidence)
 
         previous = node.get("trust_state")
         return RevalidateResult(

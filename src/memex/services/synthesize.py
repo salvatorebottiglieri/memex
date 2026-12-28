@@ -19,8 +19,7 @@ from memex.schemas import DocumentRef, coerce_derivation
 from memex.store import Store, min_confidence
 from memex.utils.retry import call_with_retry
 from memex.validators.validate import (
-    merge_gate_failures,
-    run_validations,
+    apply_gate,
     validation_environment,
 )
 
@@ -217,29 +216,16 @@ class SynthesizerService:
             (synth_conf, deriv_id),
         )
 
-        # --- Content checks (D1–D6) ---
-        from memex.checks import run_checks
-
-        check_result = run_checks(self._store._con, deriv_id, md_path)
-
-        # --- Adversarial validations (V1–V2, post-creation, always-on) ---
-        validation_result = None
-        if self._validations_enabled:
-            validation_result = run_validations(
-                self._judge, self._store._con, deriv_id, md_path
-            )
-
-        # One gate: D + V failures accumulate; any failure → draft.
-        failures, trust_state = merge_gate_failures(
-            check_result, validation_result
+        # --- The gate: D1–D6 + V1–V2, merged into one verdict ---
+        # One implementation, shared with derive and revalidate (issue
+        # #173): D + V failures accumulate; any failure → draft.
+        failures, trust_state = apply_gate(
+            self._store,
+            deriv_id,
+            md_path,
+            validations_enabled=self._validations_enabled,
+            judge=self._judge,
         )
-        self._store.update_trust_state(
-            node_id=deriv_id,
-            trust_state=trust_state,
-            check_failures=failures,
-        )
-        if validation_result is not None:
-            self._store.update_evidence(deriv_id, validation_result.evidence)
 
         return {
             "id": deriv_id,
