@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from memex.agent import Agent, load_agent
-from memex.checks import CheckResult
+from memex.checks import CheckResult, run_checks
 from memex.rules import (
     SEVERITY_FATAL,
     SEVERITY_QUALITY,
@@ -48,6 +48,7 @@ from memex.rules import (
     _WIKILINK_RE,
     _strip_frontmatter,
 )
+from memex.store import Store
 from memex.utils.parsing import (
     _MAX_PROMPT_CHARS,
     _TRUNCATION_NOTE,
@@ -277,6 +278,54 @@ def merge_gate_failures(
     tolerated = validation_result.tolerated if validation_result else []
     blocking = [f for f in failures if f not in tolerated]
     trust_state = "auto-verified" if not blocking else "draft"
+    return failures, trust_state
+
+
+def apply_gate(
+    store: Store,
+    node_id: str,
+    content_path: Path | str,
+    *,
+    validations_enabled: bool,
+    judge: Agent,
+) -> tuple[list[str], str]:
+    """Run the whole gate on a node and write back its state columns.
+
+    THE gate sequence, in one place (issue #173): D1–D6 (``run_checks``) →
+    V1–V2 (``run_validations``, when the LLM-judged family is enabled) →
+    ``merge_gate_failures`` → the state columns (``trust_state`` +
+    ``check_failures``, then ``evidence``).
+
+    Derive, synthesize and revalidate all judge a node with the same gate
+    over the same inputs (the node's own content file plus its provenance
+    parents' files). When each service carried its own copy of the
+    sequence, the copies drifted **silently**: a criterion added to one of
+    them, or a different order of the ``update_*`` calls, changed one
+    path only, and nothing in the suite complained until a real case
+    behaved differently. One function, one behaviour — the services only
+    decide *when* to run the gate, never *how*.
+
+    ``validations_enabled`` is the ``MEMEX_VALIDATION=off`` switch (the
+    deterministic checks never opt out); ``judge`` is the validation judge
+    (``validation_environment``). With validations off, the evidence
+    column is left untouched — there is no evidence to write.
+
+    Returns (failures, trust_state) — the verdict the caller reports.
+    """
+    check_result = run_checks(store._con, node_id, content_path)
+    validation_result = None
+    if validations_enabled:
+        validation_result = run_validations(
+            judge, store._con, node_id, content_path
+        )
+    failures, trust_state = merge_gate_failures(
+        check_result, validation_result
+    )
+    store.update_trust_state(
+        node_id=node_id, trust_state=trust_state, check_failures=failures
+    )
+    if validation_result is not None:
+        store.update_evidence(node_id, validation_result.evidence)
     return failures, trust_state
 
 

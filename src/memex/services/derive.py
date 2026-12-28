@@ -22,8 +22,7 @@ from memex.store import Store
 from memex.utils.parsing import _cap_prompt_content
 from memex.utils.retry import call_with_retry
 from memex.validators.validate import (
-    merge_gate_failures,
-    run_validations,
+    apply_gate,
     validation_environment,
 )
 
@@ -268,7 +267,6 @@ class DeriverService:
         regenerate in place: the node id and its ``content_path`` are reused,
         so provenance edges and syntheses citing it stay valid.
         """
-        from memex.checks import run_checks
 
         def _agent_derive():
             kwargs = {"content": l0_content}
@@ -348,29 +346,18 @@ class DeriverService:
                 deriv_id, deriv.synthesis_statements
             )
 
-        # --- Content checks (D1–D6) ---
-        check_result = run_checks(self._store._con, deriv_id, md_path)
-
-        # --- Adversarial validations (V1–V2, post-creation, always-on) ---
-        validation_result = None
-        if self._validations_enabled:
-            validation_result = run_validations(
-                self._judge, self._store._con, deriv_id, md_path
-            )
-
-        # One gate: D + V failures accumulate into a single list; any failure
-        # → draft. quality_failed is gone — status stays "derived" and the
-        # annotations ride on trust_state=draft + check_failures.
-        failures, trust_state = merge_gate_failures(
-            check_result, validation_result
+        # --- The gate: D1–D6 + V1–V2, merged into one verdict ---
+        # One implementation, shared with synthesize and revalidate
+        # (issue #173): D + V failures accumulate into a single list; any
+        # failure → draft. quality_failed is gone — status stays "derived"
+        # and the annotations ride on trust_state=draft + check_failures.
+        failures, trust_state = apply_gate(
+            self._store,
+            deriv_id,
+            md_path,
+            validations_enabled=self._validations_enabled,
+            judge=self._judge,
         )
-        self._store.update_trust_state(
-            node_id=deriv_id,
-            trust_state=trust_state,
-            check_failures=failures,
-        )
-        if validation_result is not None:
-            self._store.update_evidence(deriv_id, validation_result.evidence)
 
         return DeriveResult(
             id=deriv_id,
