@@ -61,6 +61,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `memex search` no longer crashes on a match that only the canonical key or
+  the source URL can explain (issue #162): the L0-metadata pass named the
+  match with a label (`key`, `url`) the `source` row does not carry as a
+  column, so reading the matched value raised `IndexError` and the command
+  exited 1 with a traceback. Every label now reads the column it names
+  (`canonical_key` for a canonical-key match, `source_url` for a URL match),
+  and such a match returns its row; `match_type` reports `canonical_key`
+  where it used to report `key`.
+
 - D7 grounding gate (issue #164): a SUPPORTED claim is grounded against the
   claim's own span — the `evidence_hint` is only the preferred locator (its
   tighter span is tried first, best provenance), so a claim longer than the
