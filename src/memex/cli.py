@@ -1055,6 +1055,17 @@ def revalidate(db_path: Path, vault_path: Path, node_id: str | None = None,
         raise SystemExit(1)
 
 
+# The label `search` reports and the column the L0-metadata SELECT carries
+# are two names for the same thing: `url` is reported, `source_url` is read.
+# The map is the one place that says which column a label reads, so a match
+# never asks a row for a key the row does not have (issue #162).
+_MATCH_COLUMNS = {
+    "title": "title",
+    "url": "source_url",
+    "canonical_key": "canonical_key",
+}
+
+
 @cli.command()
 @_db_options
 @click.argument("query")
@@ -1135,13 +1146,13 @@ def search(db_path: Path, vault_path: Path, query: str,
             if query_lower in (row["source_url"] or "").lower():
                 match_field = "url"
             elif query_lower in (row["canonical_key"] or "").lower():
-                match_field = "key"
+                match_field = "canonical_key"
 
             if nid in by_l0:
                 by_l0[nid]["match_type"] = "multiple"
             else:
                 # New result — show matched metadata as snippet
-                matched_val = row[match_field] or ""
+                matched_val = row[_MATCH_COLUMNS[match_field]] or ""
                 by_l0[nid] = {
                     "id": nid,
                     "snippet": matched_val,
